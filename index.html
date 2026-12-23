@@ -11,6 +11,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111827;--card:#1b2436;--ink:#e8edf7;--line:#3a4764;--acc:#8fb2ff;--on:#0f1830;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#111827;--card:#1b2436;--ink:#e8edf7;--line:#3a4764;--acc:#8fb2ff;--on:#0f1830;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mukta,system-ui,sans-serif}
 main{max-width:1150px;margin:auto;padding:16px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));align-items:start}
 h1{margin:0 0 8px;font-size:26px}
@@ -69,23 +70,41 @@ progress{width:100%;accent-color:var(--acc)}
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-const F=[['name','Full name',1],['phone','Mobile number',1],['email','Email',1],['address','Address',1],['dob','Date of birth',2],['father','Father’s name',2],['mother','Mother’s name',2],['title','Job title',0],['link','LinkedIn / portfolio',0],['about','Profile summary',0,1],['edu','Education',1,1],['exp','Work experience',0,1],['skills','Skills',0,1],['project','Projects',0,1],['cert','Certificates',0,1],['lang','Languages',0,1]];
+const F=[['name','Full name'],['phone','Mobile number'],['email','Email'],['address','Address'],['dob','Date of birth'],['father','Father’s name'],['mother','Mother’s name'],['title','Job title'],['link','LinkedIn / portfolio'],['about','Profile summary',1],['edu','Education',1],['exp','Work experience',1],['skills','Skills',1],['project','Projects',1],['cert','Certificates',1],['lang','Languages',1]];
+const fieldsByType={
+Resume:['name','phone','email','address','title','link','about','edu','exp','skills','project'],
+CV:['name','phone','email','address','dob','title','link','about','edu','exp','skills','project','cert','lang'],
+Biodata:['name','phone','email','address','dob','father','mother','title','edu','skills','lang']
+};
+const requiredByType={Resume:['name','phone','email','address','edu'],CV:['name','phone','email','address','edu'],Biodata:['name','phone','address','edu']};
 const head={about:'Profile',edu:'Education',exp:'Experience',skills:'Skills',project:'Projects',cert:'Certificates',lang:'Languages'};
 let photo='';
 let layout='simple';
-F.forEach(([id,t,req,big])=>{const l=document.createElement('div');l.id='l_'+id;el('label',t+(req==1?' *':''),l).htmlFor=id;const i=document.createElement(big?'textarea':'input');i.id=id;i.oninput=draw;if(id=='phone')i.type='tel';if(id=='email')i.type='email';if(id=='dob')i.placeholder='DD/MM/YYYY';l.append(i);const g={name:'Personal details',about:'Profile and career'}[id];if(g)el('h4',g,$('#form'));$('#form').append(l)});
+F.forEach(([id,t,big])=>{const l=document.createElement('div');l.id='l_'+id;const label=el('label',t,l);label.htmlFor=id;const i=document.createElement(big?'textarea':'input');i.id=id;i.oninput=draw;if(id=='phone')i.type='tel';if(id=='email')i.type='email';if(id=='dob')i.placeholder='DD/MM/YYYY';l.append(i);const g={name:'Personal details',about:'Profile and career'}[id];if(g){const h=el('h4',g,$('#form'));h.id=g=='Personal details'?'group-personal':'group-career'}$('#form').append(l)});
 $('#color').onchange=draw;
 $('#photo').onchange=e=>{const file=e.target.files[0];if(!file)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=360;const m=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,360,360);photo=c.toDataURL('image/jpeg',.9);URL.revokeObjectURL(im.src);draw()};im.src=URL.createObjectURL(file)};
 [['simple','Simple'],['modern','Modern'],['executive','Executive'],['classic','Traditional']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{layout=k;draw()};b.dataset.k=k;$('#layouts').append(b)});
 const bio=()=>$('#type').value=='Biodata';
+const visibleFields=()=>fieldsByType[$('#type').value];
 const val=id=>$('#'+id).value.trim();
 function data(){
-const info=F.filter(f=>!f[3]&&f[0]!='name'&&f[0]!='title'&&(f[2]!=2||bio())&&val(f[0])).map(f=>f[1]+': '+val(f[0]));
-const secs=F.filter(f=>f[3]&&val(f[0])).map(f=>[head[f[0]],val(f[0])]);
+const visible=visibleFields();
+const info=F.filter(f=>visible.includes(f[0])&&!f[2]&&f[0]!='name'&&f[0]!='title'&&val(f[0])).map(f=>f[1]+': '+val(f[0]));
+const secs=F.filter(f=>visible.includes(f[0])&&f[2]&&val(f[0])).map(f=>[head[f[0]],val(f[0])]);
 return{name:val('name')||'Your name',title:val('title'),info,secs}}
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 function draw(){
-F.filter(f=>f[2]==2).forEach(f=>$('#l_'+f[0]).hidden=!bio());
+const visible=visibleFields(),required=requiredByType[$('#type').value];
+F.forEach(([id,label])=>{
+const active=visible.includes(id);
+$('#l_'+id).hidden=!active;
+const picker=$('#p_'+id);if(picker)picker.hidden=!active;
+const fieldLabel=$('#l_'+id+' label');
+fieldLabel.textContent=(id=='title'&&bio()?'Occupation':label)+(required.includes(id)?' *':'');
+});
+$('#group-personal').hidden=!visible.some(id=>['phone','email','address','dob','father','mother'].includes(id));
+$('#group-career').hidden=!visible.includes('about');
+const levelLabel=$('#experience-level');if(levelLabel)levelLabel.hidden=!visible.includes('about');
 const d=data(),s=$('#sheet');s.textContent='';s.className='sheet '+layout;
 s.style.setProperty('--t',$('#color').value);
 let a=s,b=s;if(layout=='modern'||layout=='executive'){a=el('div','',s);b=el('div','',s)}
@@ -93,7 +112,7 @@ if(photo)el('img','',a).src=photo;
 el('h2',d.name,a);if(d.title)el('p',d.title,a).className='role';el('p',d.info.join('\n'),a);
 d.secs.forEach(([h,t])=>{el('h3',h,b);el('p',t,b)});
 document.querySelectorAll('#layouts button').forEach(x=>x.className=x.dataset.k==layout?'on':'');
-const all=F.filter(f=>f[2]!=2||bio()),pc=Math.round(all.filter(f=>val(f[0])).length*100/all.length);$('#bar').value=pc;$('#score').textContent='Profile '+pc+'% complete';
+const all=F.filter(f=>visible.includes(f[0])),pc=Math.round(all.filter(f=>val(f[0])).length*100/all.length);$('#bar').value=pc;$('#score').textContent='Profile '+pc+'% complete';
 fit()}
 function fit(){const s=$('#sheet'),k=Math.min(1,$('#wrap').clientWidth/794);s.style.transformOrigin='0 0';s.style.transform=`scale(${k})`;$('#wrap').style.height=s.offsetHeight*k+'px'}
 addEventListener('resize',fit);$('#type').onchange=draw;
@@ -111,9 +130,10 @@ const h=cv.height*210/cv.width,img=cv.toDataURL('image/jpeg',.92);
 for(let y=0;y<h-1;y+=297){if(y)pdf.addPage();pdf.addImage(img,'JPEG',0,-y,210,h)}
 return pdf.output('blob')}finally{copy.remove()}}
 document.querySelectorAll('[data-f]').forEach(btn=>btn.onclick=async()=>{
-const miss=F.filter(f=>f[2]==1&&!val(f[0])).map(f=>f[1]);
+const required=requiredByType[$('#type').value];
+const miss=F.filter(f=>required.includes(f[0])&&!val(f[0])).map(f=>f[1]);
 if(miss.length){$('#msg').textContent='Please fill in: '+miss.join(', ');return}
-if(!/^\S+@\S+\.\S+$/.test(val('email'))){$('#msg').textContent='Please enter a valid email address.';return}
+if(val('email')&&!/^\S+@\S+\.\S+$/.test(val('email'))){$('#msg').textContent='Please enter a valid email address.';return}
 if(val('phone').replace(/\D/g,'').length<10){$('#msg').textContent='Please enter a valid mobile number.';return}
 try{const f=btn.dataset.f,blob=await make(f),filename=$('#type').value.toLowerCase()+'.'+f;
 const dl=window.claude?await claude.use('downloads'):null;
@@ -138,7 +158,7 @@ function suggest(){const role=$('#title').value,[sk,du]=R[role]||R.Other,r=R[rol
 ticks('skills',sk.split(','),',');ticks('exp',du.split('|'),'\n');
 pick('about',level=='Fresher'?[`Motivated fresher seeking an opportunity as a ${r}, eager to learn and contribute.`,`Hardworking and quick learner looking to start a career as a ${r}.`]:[`${r} with ${level} of experience, known for reliable and quality work.`,`Results-focused ${r} with ${level} of experience, looking for a role with more responsibility.`])}
 pick('title',Object.keys(R));$('#title').addEventListener('input',suggest);$('#p_title select').addEventListener('change',suggest);
-const lv=document.createElement('label');lv.textContent='How much experience do you have?';const ls=el('select','',lv);['Fresher','1 year','2-3 years','4-6 years','7+ years'].forEach(o=>el('option',o,ls));ls.onchange=()=>{level=ls.value;suggest()};$('#l_about').before(lv);
+const lv=document.createElement('label');lv.id='experience-level';lv.textContent='How much experience do you have?';const ls=el('select','',lv);['Fresher','1 year','2-3 years','4-6 years','7+ years'].forEach(o=>el('option',o,ls));ls.onchange=()=>{level=ls.value;suggest()};$('#l_about').before(lv);
 pick('edu',['High School (10th)','Intermediate (12th)','ITI','Diploma','B.A.','B.Com','B.Sc.','BCA','B.Tech','M.A.','M.Com','MBA','MCA'],true,'Choose education (you can add more than one)');
 pick('cert',['CCC (Computer course)','Tally certification','Typing certificate','Digital Marketing course','Spoken English course'],true);
 pick('address',['Lucknow, Uttar Pradesh','Kanpur, Uttar Pradesh','Delhi','Noida, Uttar Pradesh','Mumbai, Maharashtra','Pune, Maharashtra','Bengaluru, Karnataka','Jaipur, Rajasthan','Patna, Bihar'],false,'Choose a city or type below');
